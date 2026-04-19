@@ -1,0 +1,933 @@
+<!DOCTYPE html>
+
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>CS2 INVENTORY // TRACKER</title>
+<meta name="description" content="Counter-Strike 2 inventory value tracker with price history" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+:root{
+  --bg:#050608;
+  --bg-elev:#0a0d12;
+  --bg-card:#0f141b;
+  --bg-card-2:#131922;
+  --border:#1c2330;
+  --border-bright:#2a3445;
+  --primary:#ff6b1a;
+  --cyan:#00eaff;
+  --magenta:#ff3da6;
+  --green:#00ff9d;
+  --yellow:#ffcc00;
+  --red:#ff3a3a;
+  --text:#e5eaf0;
+  --text-dim:#8691a0;
+  --text-dimmer:#4a5464;
+}
+html,body{ background:#050608; color:#e5eaf0; }
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{
+  background:var(--bg);
+  color:var(--text);
+  font-family:'Rajdhani',system-ui,-apple-system,BlinkMacSystemFont,sans-serif;
+  min-height:100vh;
+  overflow-x:hidden;
+  -webkit-font-smoothing:antialiased;
+}
+body::before{
+  content:"";position:fixed;inset:0;
+  background:
+    radial-gradient(ellipse at 20% 0%, rgba(255,107,26,0.08), transparent 55%),
+    radial-gradient(ellipse at 90% 100%, rgba(0,234,255,0.06), transparent 50%),
+    linear-gradient(rgba(255,107,26,0.035) 1px, transparent 1px) 0 0/44px 44px,
+    linear-gradient(90deg, rgba(255,107,26,0.035) 1px, transparent 1px) 0 0/44px 44px;
+  pointer-events:none;z-index:0;
+}
+body::after{
+  content:"";position:fixed;left:0;right:0;top:0;height:2px;
+  background:linear-gradient(90deg, transparent, var(--primary), transparent);
+  opacity:0.4;animation:scan 8s linear infinite;pointer-events:none;z-index:1;
+}
+@keyframes scan{0%{transform:translateY(-10px)}100%{transform:translateY(100vh)}}
+.wrap{position:relative;z-index:2;max-width:1480px;margin:0 auto;padding:28px 22px 120px;}
+
+#errBanner{
+display:none;background:rgba(255,58,58,0.12);border:1px solid var(–red);
+padding:12px 16px;margin-bottom:16px;font-family:‘JetBrains Mono’,monospace;
+font-size:12px;color:#ffb0b0;white-space:pre-wrap;word-break:break-word;
+}
+#errBanner.active{display:block}
+
+.hdr{
+display:grid;grid-template-columns:auto 1fr auto;gap:22px;align-items:center;
+margin-bottom:22px;padding:18px 22px;
+background:linear-gradient(180deg, rgba(18,22,30,0.85), rgba(10,13,18,0.85));
+border:1px solid var(–border);position:relative;
+}
+.hdr::before,.hdr::after{content:””;position:absolute;width:14px;height:14px;border-color:var(–primary);border-style:solid;}
+.hdr::before{top:-1px;left:-1px;border-width:2px 0 0 2px}
+.hdr::after{bottom:-1px;right:-1px;border-width:0 2px 2px 0}
+.brand{display:flex;align-items:center;gap:14px}
+.brand-logo{
+width:46px;height:46px;display:grid;place-items:center;
+border:1px solid var(–primary);background:rgba(255,107,26,0.08);
+font-family:‘Orbitron’,sans-serif;font-weight:900;color:var(–primary);font-size:20px;
+box-shadow:0 0 24px rgba(255,107,26,0.25), inset 0 0 12px rgba(255,107,26,0.1);
+}
+.brand-text{line-height:1.05}
+.brand-text .t1{font-family:‘Orbitron’,sans-serif;font-weight:900;font-size:22px;letter-spacing:0.12em;color:var(–text);}
+.brand-text .t1 span{color:var(–primary)}
+.brand-text .t2{font-family:‘JetBrains Mono’,monospace;font-size:10px;color:var(–text-dim);letter-spacing:0.3em;margin-top:3px;}
+.id-form{display:flex;gap:8px;max-width:620px;margin:0 auto;width:100%}
+.id-input{
+flex:1;background:var(–bg);border:1px solid var(–border-bright);color:var(–text);
+padding:10px 14px;font-family:‘JetBrains Mono’,monospace;font-size:13px;outline:none;
+transition:all 0.2s;min-width:0;
+}
+.id-input:focus{border-color:var(–primary);box-shadow:0 0 0 2px rgba(255,107,26,0.15)}
+.id-input::placeholder{color:var(–text-dimmer)}
+.btn{
+background:var(–bg);border:1px solid var(–border-bright);color:var(–text);
+padding:10px 18px;font-family:‘Orbitron’,sans-serif;font-weight:700;font-size:12px;
+letter-spacing:0.15em;cursor:pointer;transition:all 0.18s;text-transform:uppercase;
+}
+.btn:hover{border-color:var(–primary);color:var(–primary);box-shadow:0 0 16px rgba(255,107,26,0.25);}
+.btn:disabled{opacity:0.4;cursor:not-allowed}
+.btn:disabled:hover{border-color:var(–border-bright);color:var(–text);box-shadow:none}
+.btn.primary{background:var(–primary);border-color:var(–primary);color:#0a0501;}
+.btn.primary:hover{background:#ff842f;color:#0a0501;box-shadow:0 0 22px rgba(255,107,26,0.45);}
+.btn.ghost{background:transparent}
+.btn.sm{padding:7px 12px;font-size:10px}
+.status{display:flex;align-items:center;gap:8px;font-family:‘JetBrains Mono’,monospace;font-size:11px;color:var(–text-dim);min-width:110px;}
+.status .dot{width:8px;height:8px;border-radius:50%;background:var(–text-dimmer);box-shadow:0 0 8px currentColor;flex-shrink:0;}
+.status.ok .dot{background:var(–green);color:var(–green)}
+.status.loading .dot{background:var(–yellow);color:var(–yellow);animation:pulse 1s ease-in-out infinite}
+.status.err .dot{background:var(–red);color:var(–red)}
+@keyframes pulse{0%,100%{opacity:0.4}50%{opacity:1}}
+
+.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-bottom:22px;}
+.stat{background:linear-gradient(180deg,var(–bg-card),var(–bg-card-2));border:1px solid var(–border);padding:18px 20px;position:relative;overflow:hidden;}
+.stat::before{content:””;position:absolute;top:0;left:0;width:3px;height:100%;background:var(–primary);box-shadow:0 0 12px var(–primary);}
+.stat.c2::before{background:var(–cyan);box-shadow:0 0 12px var(–cyan)}
+.stat.c3::before{background:var(–magenta);box-shadow:0 0 12px var(–magenta)}
+.stat.c4::before{background:var(–green);box-shadow:0 0 12px var(–green)}
+.stat.c5::before{background:var(–yellow);box-shadow:0 0 12px var(–yellow)}
+.stat .label{font-family:‘JetBrains Mono’,monospace;font-size:10px;color:var(–text-dim);letter-spacing:0.25em;text-transform:uppercase;margin-bottom:8px;}
+.stat .value{font-family:‘Orbitron’,sans-serif;font-weight:900;font-size:26px;letter-spacing:0.02em;color:var(–text);line-height:1;}
+.stat .sub{margin-top:6px;font-family:‘JetBrains Mono’,monospace;font-size:11px;color:var(–text-dim);}
+.stat .sub.pos{color:var(–green)}
+.stat .sub.neg{color:var(–red)}
+
+.card{background:linear-gradient(180deg,var(–bg-card),var(–bg-card-2));border:1px solid var(–border);padding:22px;margin-bottom:22px;position:relative;}
+.card-hdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;gap:14px;flex-wrap:wrap;}
+.card-title{font-family:‘Orbitron’,sans-serif;font-weight:700;font-size:14px;letter-spacing:0.25em;text-transform:uppercase;color:var(–text);display:flex;align-items:center;gap:10px;}
+.card-title::before{content:””;width:14px;height:14px;border:2px solid var(–primary);border-right:0;border-bottom:0;}
+.card-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+
+.chart-wrap{position:relative;height:300px}
+#emptyChart{position:absolute;inset:0;display:grid;place-items:center;font-family:‘JetBrains Mono’,monospace;color:var(–text-dimmer);font-size:12px;letter-spacing:0.2em;text-align:center;pointer-events:none;padding:20px;}
+
+.progress-wrap{margin-bottom:14px;display:none;}
+.progress-wrap.active{display:block}
+.progress-info{display:flex;justify-content:space-between;font-family:‘JetBrains Mono’,monospace;font-size:11px;color:var(–text-dim);margin-bottom:6px;gap:12px;flex-wrap:wrap;}
+.progress-bar{height:4px;background:var(–bg);border:1px solid var(–border);overflow:hidden;position:relative;}
+.progress-fill{height:100%;background:linear-gradient(90deg,var(–primary),var(–magenta));transition:width 0.3s;box-shadow:0 0 10px var(–primary);}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;}
+.item{background:var(–bg-card);border:1px solid var(–border);position:relative;transition:transform 0.15s, border-color 0.15s, box-shadow 0.15s;overflow:hidden;color:inherit;text-decoration:none;display:block;}
+.item:hover{transform:translateY(-2px);border-color:var(–rarity,var(–primary));box-shadow:0 8px 28px rgba(0,0,0,0.5), 0 0 14px var(–rarity,var(–primary));}
+.item::before{content:””;position:absolute;top:0;left:0;right:0;height:3px;background:var(–rarity,var(–border));opacity:0.85;}
+.item-img-wrap{position:relative;padding-top:62.5%;background:radial-gradient(circle at center, rgba(255,255,255,0.04), transparent 60%),var(–bg);overflow:hidden;}
+.item-img-wrap::before{content:””;position:absolute;inset:0;background:linear-gradient(135deg, var(–rarity,transparent) 0%, transparent 45%);opacity:0.15;pointer-events:none;}
+.item-img{position:absolute;top:6%;left:6%;width:88%;height:88%;object-fit:contain;filter:drop-shadow(0 4px 8px rgba(0,0,0,0.5));}
+.item-qty{position:absolute;top:6px;right:6px;background:rgba(0,0,0,0.85);border:1px solid var(–rarity,var(–border));color:var(–text);font-family:‘JetBrains Mono’,monospace;font-size:10px;padding:2px 6px;font-weight:700;z-index:2;}
+.item-tradable{position:absolute;top:9px;left:9px;width:8px;height:8px;border-radius:50%;background:var(–red);box-shadow:0 0 6px currentColor;z-index:2;}
+.item-tradable.ok{background:var(–green)}
+.item-body{padding:11px 13px 13px}
+.item-name{font-family:‘Rajdhani’,sans-serif;font-weight:600;font-size:13px;color:var(–text);line-height:1.25;min-height:32px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-bottom:6px;}
+.item-type{font-family:‘JetBrains Mono’,monospace;font-size:9px;color:var(–text-dim);letter-spacing:0.08em;text-transform:uppercase;margin-bottom:8px;min-height:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.item-price{font-family:‘Orbitron’,sans-serif;font-weight:700;font-size:15px;color:var(–primary);letter-spacing:0.02em;}
+.item-price .unit{color:var(–text-dim);font-size:10px;margin-left:4px;font-weight:500;}
+.item-price.pending{color:var(–text-dimmer)}
+.item-price.fail{color:var(–red);font-size:10px;opacity:0.7}
+
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;align-items:center;}
+.filter-input{background:var(–bg);border:1px solid var(–border-bright);color:var(–text);padding:8px 12px;font-family:‘JetBrains Mono’,monospace;font-size:12px;outline:none;min-width:0;}
+.filter-input:focus{border-color:var(–primary)}
+select.filter-input{cursor:pointer}
+.filter-checkbox{display:flex;align-items:center;gap:6px;font-family:‘JetBrains Mono’,monospace;font-size:11px;color:var(–text-dim);cursor:pointer;}
+
+.log{background:var(–bg);border:1px solid var(–border);padding:12px 14px;max-height:180px;overflow-y:auto;font-family:‘JetBrains Mono’,monospace;font-size:11px;line-height:1.6;}
+.log-line{color:var(–text-dim);word-break:break-word}
+.log-line .ts{color:var(–text-dimmer);margin-right:8px}
+.log-line.ok .msg{color:var(–green)}
+.log-line.warn .msg{color:var(–yellow)}
+.log-line.err .msg{color:var(–red)}
+.log-line.info .msg{color:var(–cyan)}
+
+@media (max-width:980px){.hdr{grid-template-columns:1fr;gap:12px}.stats{grid-template-columns:repeat(2,1fr)}.stat .value{font-size:22px}}
+@media (max-width:520px){.stats{grid-template-columns:1fr}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.item-name{font-size:12px}.item-price{font-size:13px}}
+
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-track{background:var(–bg-elev)}
+::-webkit-scrollbar-thumb{background:var(–border-bright);border:2px solid var(–bg-elev)}
+::-webkit-scrollbar-thumb:hover{background:var(–primary)}
+
+.foot{margin-top:40px;text-align:center;font-family:‘JetBrains Mono’,monospace;font-size:10px;color:var(–text-dimmer);letter-spacing:0.2em;}
+
+.proxy-chip{display:inline-flex;align-items:center;gap:6px;font-family:‘JetBrains Mono’,monospace;font-size:10px;color:var(–text-dim);padding:4px 8px;border:1px solid var(–border-bright);background:var(–bg);}
+.proxy-chip .d{width:6px;height:6px;border-radius:50%;background:var(–text-dimmer);box-shadow:0 0 6px currentColor}
+.proxy-chip.ok .d{background:var(–green);color:var(–green)}
+.proxy-chip.err .d{background:var(–red);color:var(–red)}
+.proxy-chip.testing .d{background:var(–yellow);color:var(–yellow);animation:pulse 1s infinite}
+</style>
+
+</head>
+<body>
+<div class="wrap">
+
+  <div id="errBanner"></div>
+
+  <header class="hdr">
+    <div class="brand">
+      <div class="brand-logo">Ω</div>
+      <div class="brand-text">
+        <div class="t1">CS2 <span>INVENTORY</span></div>
+        <div class="t2">// TACTICAL VALUE TRACKER</div>
+      </div>
+    </div>
+    <div class="id-form">
+      <input id="steamInput" class="id-input" type="text" placeholder="archibien  or  76561198...  or  steamcommunity.com/id/..." value="archibien" spellcheck="false" autocapitalize="none" autocorrect="off" />
+      <button id="loadBtn" class="btn primary">FETCH</button>
+    </div>
+    <div class="status" id="status"><div class="dot"></div><span id="statusText">INIT</span></div>
+  </header>
+
+  <section class="stats">
+    <div class="stat c1"><div class="label">Valeur totale</div><div class="value" id="statTotal">—</div><div class="sub" id="statTotalSub">EUR</div></div>
+    <div class="stat c2"><div class="label">Items (quantité)</div><div class="value" id="statCount">—</div><div class="sub">dans l'inventaire</div></div>
+    <div class="stat c3"><div class="label">Items uniques</div><div class="value" id="statUnique">—</div><div class="sub">références distinctes</div></div>
+    <div class="stat c4"><div class="label">Évolution</div><div class="value" id="statDelta">—</div><div class="sub" id="statDeltaSub">depuis dernier snapshot</div></div>
+    <div class="stat c5"><div class="label">Snapshots</div><div class="value" id="statSnaps">0</div><div class="sub">enregistrés</div></div>
+  </section>
+
+  <section class="card">
+    <div class="card-hdr">
+      <h2 class="card-title">Historique de valeur</h2>
+      <div class="card-actions">
+        <button id="snapBtn" class="btn sm">📸 Snapshot</button>
+        <button id="exportBtn" class="btn sm ghost">Export</button>
+        <button id="importBtn" class="btn sm ghost">Import</button>
+        <button id="clearBtn" class="btn sm ghost">Clear</button>
+        <input type="file" id="importFile" accept="application/json" style="display:none" />
+      </div>
+    </div>
+    <div class="chart-wrap">
+      <canvas id="chart"></canvas>
+      <div id="emptyChart">// AUCUN SNAPSHOT ENREGISTRÉ //<br/>CHARGE UN INVENTAIRE ET CLIQUE "SNAPSHOT"</div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-hdr">
+      <h2 class="card-title">Inventaire</h2>
+      <div class="card-actions">
+        <button id="refreshPrices" class="btn sm">↻ Rafraîchir prix</button>
+        <button id="clearCache" class="btn sm ghost">Vider cache</button>
+      </div>
+    </div>
+    <div class="progress-wrap" id="progress">
+      <div class="progress-info">
+        <span id="progLabel">Fetching prices...</span>
+        <span id="progCount">0 / 0</span>
+      </div>
+      <div class="progress-bar"><div class="progress-fill" id="progFill" style="width:0%"></div></div>
+    </div>
+    <div class="filters">
+      <input type="text" id="searchInput" class="filter-input" placeholder="🔍 Rechercher (nom, type, rareté...)" style="flex:1;min-width:220px" />
+      <select id="sortSelect" class="filter-input">
+        <option value="value-desc">Tri : Valeur ↓</option>
+        <option value="value-asc">Tri : Valeur ↑</option>
+        <option value="name-asc">Tri : Nom A→Z</option>
+        <option value="rarity-desc">Tri : Rareté ↓</option>
+      </select>
+      <select id="rarityFilter" class="filter-input">
+        <option value="">Toutes les raretés</option>
+      </select>
+      <label class="filter-checkbox">
+        <input type="checkbox" id="tradableOnly" /> Tradables uniquement
+      </label>
+    </div>
+    <div class="grid" id="grid"></div>
+    <div id="emptyGrid" style="text-align:center;padding:60px 20px;font-family:'JetBrains Mono',monospace;color:var(--text-dimmer);letter-spacing:0.2em;">
+      // AUCUN INVENTAIRE CHARGÉ //
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-hdr">
+      <h2 class="card-title">Diagnostic réseau</h2>
+      <div class="card-actions" id="proxyChips"></div>
+    </div>
+    <div class="card-actions" style="margin-bottom:12px">
+      <button id="testProxies" class="btn sm">Tester les proxys</button>
+    </div>
+    <div class="log" id="log"></div>
+  </section>
+
+  <div class="foot">
+    BUILT WITH ⚡  //  DATA: STEAM COMMUNITY MARKET  //  PRICES IN EUR  //  STORAGE: LOCAL ONLY
+  </div>
+</div>
+
+<script>
+(function(){
+'use strict';
+
+function showFatal(msg){
+  try{
+    var b = document.getElementById('errBanner');
+    if(b){ b.textContent = '⚠ ' + msg; b.classList.add('active'); }
+  }catch(e){}
+}
+window.addEventListener('error', function(e){
+  showFatal('Erreur JS: '+ (e.message || 'inconnue') + (e.filename ? ' @ '+e.filename+':'+e.lineno : ''));
+});
+window.addEventListener('unhandledrejection', function(e){
+  var msg = e.reason && (e.reason.message || e.reason.toString()) || 'Promise rejetée';
+  showFatal('Erreur async: '+msg);
+});
+
+var PROXIES = [
+  { name:'allorigins',  build: function(u){ return 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u); } },
+  { name:'corsproxy',   build: function(u){ return 'https://corsproxy.io/?url=' + encodeURIComponent(u); } },
+  { name:'codetabs',    build: function(u){ return 'https://api.codetabs.com/v1/proxy?quote=' + encodeURIComponent(u); } },
+  { name:'cors.lol',    build: function(u){ return 'https://api.cors.lol/?url=' + encodeURIComponent(u); } }
+];
+
+var LS = { HISTORY:'cs2tracker.history', PRICES:'cs2tracker.prices', LAST:'cs2tracker.lastInventory' };
+var PRICE_CACHE_TTL = 6 * 60 * 60 * 1000;
+var PRICE_FETCH_DELAY = 1500;
+var PRICE_RATE_LIMIT_DELAY = 30000;
+var FETCH_TIMEOUT = 20000;
+
+var RARITY_ORDER = {
+  'Consumer Grade':1,'Industrial Grade':2,'Mil-Spec Grade':3,'Restricted':4,
+  'Classified':5,'Covert':6,'Contraband':7,'Extraordinary':7,
+  'Base Grade':1,'High Grade':3,'Remarkable':4,'Exotic':5,'Exceedingly Rare':7,'★':8
+};
+
+var state = { steamid:null, items:[], chart:null, fetchAbort:false, workingProxy:null };
+
+function $(id){ return document.getElementById(id); }
+var el = {};
+['steamInput','loadBtn','status','statusText','statTotal','statTotalSub','statCount','statUnique','statDelta','statDeltaSub','statSnaps','snapBtn','exportBtn','importBtn','importFile','clearBtn','refreshPrices','clearCache','progress','progLabel','progCount','progFill','grid','emptyGrid','searchInput','sortSelect','rarityFilter','tradableOnly','log','emptyChart','proxyChips','testProxies','errBanner'].forEach(function(id){ el[id] = $(id); });
+
+function setStatus(kind, text){
+  if(!el.status) return;
+  el.status.className = 'status ' + kind;
+  el.statusText.textContent = text;
+}
+function log(msg, kind){
+  kind = kind || 'info';
+  var ts = new Date().toTimeString().slice(0,8);
+  var line = document.createElement('div');
+  line.className = 'log-line ' + kind;
+  var sTs = document.createElement('span'); sTs.className='ts'; sTs.textContent = ts;
+  var sMsg = document.createElement('span'); sMsg.className='msg'; sMsg.textContent = msg;
+  line.appendChild(sTs); line.appendChild(sMsg);
+  el.log.insertBefore(line, el.log.firstChild);
+  while(el.log.childNodes.length > 100) el.log.removeChild(el.log.lastChild);
+  if(kind === 'err') console.error('[CS2T]', msg);
+}
+function fmtEUR(v){
+  if(v === null || v === undefined || isNaN(v)) return '—';
+  try{ return new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR',maximumFractionDigits:2}).format(v); }
+  catch(e){ return v.toFixed(2) + ' €'; }
+}
+function fmtNum(v){
+  if(v === null || v === undefined || isNaN(v)) return '—';
+  try{ return new Intl.NumberFormat('fr-FR').format(v); }
+  catch(e){ return String(v); }
+}
+function sleep(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
+function escHTML(s){
+  return String(s||'').replace(/[&<>"']/g, function(c){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+  });
+}
+
+function fetchWithTimeout(url, opts, timeoutMs){
+  return new Promise(function(resolve, reject){
+    var done = false;
+    var t = setTimeout(function(){ if(done) return; done=true; reject(new Error('TIMEOUT')); }, timeoutMs);
+    fetch(url, opts).then(function(r){ if(done) return; done=true; clearTimeout(t); resolve(r); })
+                    .catch(function(e){ if(done) return; done=true; clearTimeout(t); reject(e); });
+  });
+}
+
+async function proxiedFetch(url, opts){
+  opts = opts || {};
+  var order = PROXIES.slice();
+  if(state.workingProxy){
+    var idx = -1;
+    for(var i=0;i<order.length;i++){ if(order[i].name===state.workingProxy){ idx=i; break; } }
+    if(idx > 0){ var w = order.splice(idx,1)[0]; order.unshift(w); }
+  }
+  var lastErr = null;
+  for(var j=0;j<order.length;j++){
+    var p = order[j];
+    try{
+      var res = await fetchWithTimeout(p.build(url), opts, FETCH_TIMEOUT);
+      if(res.ok){ state.workingProxy = p.name; return res; }
+      if(res.status === 429) throw new Error('RATE_LIMIT');
+      lastErr = new Error('HTTP ' + res.status + ' via ' + p.name);
+    }catch(e){
+      if(e && e.message === 'RATE_LIMIT') throw e;
+      lastErr = new Error('[' + p.name + '] ' + (e && e.message || e));
+    }
+  }
+  throw lastErr || new Error('Tous les proxys ont échoué');
+}
+
+function renderProxyChips(states){
+  el.proxyChips.innerHTML = '';
+  PROXIES.forEach(function(p){
+    var s = states[p.name] || 'idle';
+    var chip = document.createElement('span');
+    chip.className = 'proxy-chip ' + (s==='ok'?'ok':s==='err'?'err':s==='testing'?'testing':'');
+    chip.innerHTML = '<span class="d"></span>' + p.name;
+    el.proxyChips.appendChild(chip);
+  });
+}
+async function testProxies(){
+  log('Test des proxys en cours...','info');
+  var states = {};
+  PROXIES.forEach(function(p){ states[p.name] = 'testing'; });
+  renderProxyChips(states);
+  var testUrl = 'https://steamcommunity.com/robots.txt';
+  var anyOk = false;
+  for(var i=0;i<PROXIES.length;i++){
+    var p = PROXIES[i];
+    states[p.name] = 'testing'; renderProxyChips(states);
+    try{
+      var res = await fetchWithTimeout(p.build(testUrl), {}, 8000);
+      if(res.ok){
+        states[p.name] = 'ok'; anyOk = true;
+        if(!state.workingProxy) state.workingProxy = p.name;
+        log('✓ '+p.name+' OK','ok');
+      }else{
+        states[p.name] = 'err';
+        log('✗ '+p.name+' HTTP '+res.status,'warn');
+      }
+    }catch(e){
+      states[p.name] = 'err';
+      log('✗ '+p.name+' '+(e.message||e),'warn');
+    }
+    renderProxyChips(states);
+  }
+  if(!anyOk){
+    setStatus('err','NO PROXY');
+    showFatal('Aucun proxy CORS ne répond. Ton réseau bloque peut-être ces services. Essaie un autre Wifi/4G/VPN, ou un autre navigateur.');
+  }else{
+    setStatus('ok','PROXY OK');
+    if(el.errBanner) el.errBanner.classList.remove('active');
+  }
+  return anyOk;
+}
+
+function parseSteamInput(input){
+  input = (input||'').trim();
+  var m = input.match(/steamcommunity\.com\/(id|profiles)\/([^\/\?#]+)/i);
+  if(m) return { type: m[1].toLowerCase()==='id' ? 'vanity' : 'steamid', value: m[2] };
+  if(/^\d{17}$/.test(input)) return { type: 'steamid', value: input };
+  return { type: 'vanity', value: input };
+}
+
+async function resolveVanity(vanity){
+  var url = 'https://steamcommunity.com/id/' + encodeURIComponent(vanity) + '?xml=1';
+  var res = await proxiedFetch(url);
+  var xml = await res.text();
+  var m = xml.match(/<steamID64>(\d+)<\/steamID64>/);
+  if(!m) throw new Error('SteamID64 introuvable pour "' + vanity + '"');
+  return m[1];
+}
+
+async function fetchInventory(steamid){
+  var url = 'https://steamcommunity.com/inventory/' + steamid + '/730/2?l=french&count=5000';
+  var res = await proxiedFetch(url);
+  if(!res.ok){
+    if(res.status === 403) throw new Error('Inventaire privé (403). Rends-le public : Steam > Paramètres > Confidentialité > Inventaire = Public.');
+    throw new Error('HTTP ' + res.status + ' sur /inventory');
+  }
+  var data;
+  try{ data = await res.json(); }
+  catch(e){ throw new Error('Réponse inventaire non-JSON (proxy HS ?)'); }
+  if(!data || !data.descriptions) throw new Error('Réponse inventaire invalide ou vide');
+  return data;
+}
+
+async function fetchPrice(marketHashName){
+  var url = 'https://steamcommunity.com/market/priceoverview/?appid=730&currency=3&market_hash_name=' + encodeURIComponent(marketHashName);
+  var res = await proxiedFetch(url);
+  var data;
+  try{ data = await res.json(); }
+  catch(e){ return null; }
+  if(!data || !data.success) return null;
+  var raw = data.lowest_price || data.median_price;
+  if(!raw) return null;
+  var n = parseFloat(String(raw).replace(/[^0-9,.-]/g,'').replace(',','.'));
+  return isNaN(n) ? null : n;
+}
+
+function processInventory(invData){
+  var descMap = {};
+  for(var i=0;i<invData.descriptions.length;i++){
+    var d = invData.descriptions[i];
+    descMap[d.classid + '_' + d.instanceid] = d;
+  }
+  var groups = {};
+  var order = [];
+  var assets = invData.assets || [];
+  for(var k=0;k<assets.length;k++){
+    var a = assets[k];
+    var key = a.classid + '_' + a.instanceid;
+    var desc = descMap[key];
+    if(!desc) continue;
+    var mhn = desc.market_hash_name;
+    if(!mhn) continue;
+    if(!groups[mhn]){
+      var rarityTag = null, typeTag = null, exteriorTag = null;
+      var tags = desc.tags || [];
+      for(var t=0;t<tags.length;t++){
+        if(tags[t].category === 'Rarity') rarityTag = tags[t];
+        else if(tags[t].category === 'Type') typeTag = tags[t];
+        else if(tags[t].category === 'Exterior') exteriorTag = tags[t];
+      }
+      groups[mhn] = {
+        market_hash_name: mhn,
+        name: desc.name || mhn,
+        icon: desc.icon_url_large || desc.icon_url,
+        tradable: desc.tradable === 1,
+        marketable: desc.marketable === 1,
+        type: desc.type || '',
+        rarity: (rarityTag && (rarityTag.localized_tag_name || rarityTag.name)) || '',
+        rarityColor: (rarityTag && rarityTag.color) ? ('#' + rarityTag.color) : null,
+        exterior: (exteriorTag && exteriorTag.localized_tag_name) || '',
+        quantity: 0,
+        price: undefined
+      };
+      order.push(mhn);
+    }
+    groups[mhn].quantity += 1;
+  }
+  var out = [];
+  for(var o=0;o<order.length;o++) out.push(groups[order[o]]);
+  return out;
+}
+
+function loadPriceCache(){
+  try{ return JSON.parse(localStorage.getItem(LS.PRICES)||'{}'); }
+  catch(e){ return {}; }
+}
+function savePriceCache(c){
+  try{ localStorage.setItem(LS.PRICES, JSON.stringify(c)); }catch(e){}
+}
+function applyCachedPrices(items){
+  var cache = loadPriceCache();
+  var now = Date.now();
+  var hits = 0;
+  for(var i=0;i<items.length;i++){
+    var c = cache[items[i].market_hash_name];
+    if(c && (now - c.ts) < PRICE_CACHE_TTL){
+      items[i].price = c.price;
+      if(c.price !== null) hits++;
+    }
+  }
+  return hits;
+}
+
+async function fetchAllPrices(items, opts){
+  opts = opts || {};
+  var forceRefresh = !!opts.forceRefresh;
+  var cache = loadPriceCache();
+  var now = Date.now();
+  state.fetchAbort = false;
+
+  var queue = [];
+  for(var i=0;i<items.length;i++){
+    var it = items[i];
+    if(!it.marketable) continue;
+    if(forceRefresh){ queue.push(it); continue; }
+    var c = cache[it.market_hash_name];
+    if(!c) { if(it.price === undefined) queue.push(it); continue; }
+    if((now - c.ts) >= PRICE_CACHE_TTL) queue.push(it);
+  }
+
+  if(queue.length === 0){ log('Aucun prix à rafraîchir (cache valide)','info'); return; }
+
+  el.progress.classList.add('active');
+  el.progLabel.textContent = 'Récupération des prix (1.5s entre requêtes, ~' + Math.round(queue.length*1.5/60) + ' min)';
+  log('Début fetch prix pour '+queue.length+' items uniques','info');
+
+  var done = 0, failed = 0;
+  for(var q=0;q<queue.length;q++){
+    if(state.fetchAbort){ log('Fetch interrompu','warn'); break; }
+    var item = queue[q];
+    try{
+      var p = await fetchPrice(item.market_hash_name);
+      item.price = p;
+      cache[item.market_hash_name] = { price: p, ts: Date.now() };
+      if(p === null) failed++;
+    }catch(e){
+      if(e.message === 'RATE_LIMIT'){
+        log('Steam rate limit — pause 30s','warn');
+        await sleep(PRICE_RATE_LIMIT_DELAY);
+        try{
+          var p2 = await fetchPrice(item.market_hash_name);
+          item.price = p2;
+          cache[item.market_hash_name] = { price: p2, ts: Date.now() };
+          if(p2 === null) failed++;
+        }catch(e2){ item.price = null; failed++; }
+      }else{
+        item.price = null; failed++;
+      }
+    }
+    done++;
+    el.progCount.textContent = done + ' / ' + queue.length;
+    el.progFill.style.width = (done/queue.length*100).toFixed(1) + '%';
+    if(done % 5 === 0 || done === queue.length){
+      savePriceCache(cache);
+      renderGrid();
+      updateStats();
+    }
+    await sleep(PRICE_FETCH_DELAY);
+  }
+  savePriceCache(cache);
+  renderGrid();
+  updateStats();
+  el.progress.classList.remove('active');
+  log('Prix récupérés : ' + (done-failed) + ' OK / ' + failed + ' échecs', failed ? 'warn' : 'ok');
+  if(done > 0) autoSnapshot();
+}
+
+function computeTotal(items){
+  var total=0, count=0, valued=0;
+  for(var i=0;i<items.length;i++){
+    var it = items[i];
+    count += it.quantity;
+    if(typeof it.price === 'number' && it.price > 0){
+      total += it.price * it.quantity;
+      valued += it.quantity;
+    }
+  }
+  return { total: total, count: count, valued: valued, unique: items.length };
+}
+
+function updateStats(){
+  var r = computeTotal(state.items);
+  el.statTotal.textContent = fmtEUR(r.total);
+  el.statTotalSub.textContent = r.valued + '/' + r.count + ' items valorisés';
+  el.statCount.textContent = fmtNum(r.count);
+  el.statUnique.textContent = fmtNum(r.unique);
+  var hist = loadHistory().filter(function(h){ return h.steamid === state.steamid; });
+  if(hist.length >= 1){
+    var last = hist[hist.length-1];
+    var delta = r.total - last.total;
+    el.statDelta.textContent = (delta>=0?'+':'') + fmtEUR(delta);
+    el.statDeltaSub.className = 'sub ' + (delta>=0?'pos':'neg');
+    var pct = last.total ? (delta/last.total*100) : 0;
+    el.statDeltaSub.textContent = (delta>=0?'▲':'▼') + ' ' + pct.toFixed(2) + '% depuis ' + new Date(last.ts).toLocaleString('fr-FR');
+  }else{
+    el.statDelta.textContent = '—';
+    el.statDeltaSub.className = 'sub';
+    el.statDeltaSub.textContent = 'aucun snapshot précédent';
+  }
+  el.statSnaps.textContent = hist.length;
+}
+
+function loadHistory(){ try{ return JSON.parse(localStorage.getItem(LS.HISTORY)||'[]'); } catch(e){ return []; } }
+function saveHistory(h){ try{ localStorage.setItem(LS.HISTORY, JSON.stringify(h)); }catch(e){} }
+function takeSnapshot(){
+  if(!state.items.length){ log("Charge d'abord un inventaire",'warn'); return; }
+  var r = computeTotal(state.items);
+  if(r.total === 0){ log('Aucun prix valorisé — snapshot ignoré','warn'); return; }
+  var hist = loadHistory();
+  hist.push({ ts: Date.now(), steamid: state.steamid, total: r.total, count: r.count, unique: r.unique, valued: r.valued });
+  saveHistory(hist);
+  log('Snapshot enregistré : ' + fmtEUR(r.total) + ' (' + r.valued + '/' + r.count + ' items)','ok');
+  renderChart();
+  updateStats();
+}
+function autoSnapshot(){
+  var hist = loadHistory().filter(function(h){ return h.steamid === state.steamid; });
+  var last = hist[hist.length-1];
+  if(last && (Date.now() - last.ts) < 30*60*1000){ log('Snapshot récent (<30min), auto ignoré','info'); return; }
+  takeSnapshot();
+}
+
+function renderChart(){
+  if(typeof Chart === 'undefined'){ log('Chart.js non chargé (CDN bloqué ?) — graphique désactivé','warn'); return; }
+  var hist = loadHistory().filter(function(h){ return h.steamid === state.steamid; });
+  if(!hist.length){
+    el.emptyChart.style.display = 'grid';
+    if(state.chart){ state.chart.destroy(); state.chart = null; }
+    return;
+  }
+  el.emptyChart.style.display = 'none';
+  var labels = hist.map(function(h){
+    var d = new Date(h.ts);
+    var pad = function(n){ n=String(n); return n.length<2?'0'+n:n; };
+    return pad(d.getDate())+'/'+pad(d.getMonth()+1)+' '+pad(d.getHours())+':'+pad(d.getMinutes());
+  });
+  var data = hist.map(function(h){ return h.total; });
+  var ctx = document.getElementById('chart').getContext('2d');
+  if(state.chart) state.chart.destroy();
+  var grad = ctx.createLinearGradient(0,0,0,300);
+  grad.addColorStop(0, 'rgba(255,107,26,0.45)');
+  grad.addColorStop(1, 'rgba(255,107,26,0)');
+  state.chart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: labels,
+      datasets: [{
+        label: 'Valeur (EUR)', data: data,
+        borderColor: '#ff6b1a', backgroundColor: grad,
+        borderWidth: 2, fill: true, tension: 0.25,
+        pointRadius: 4, pointHoverRadius: 7,
+        pointBackgroundColor: '#ff6b1a', pointBorderColor: '#050608', pointBorderWidth: 2
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      interaction: { intersect: false, mode: 'index' },
+      scales: {
+        x: { ticks: { color:'#8691a0', font:{family:'JetBrains Mono', size:10}, maxRotation:0, autoSkipPadding:24 }, grid: { color:'rgba(28,35,48,0.6)' } },
+        y: { ticks: { color:'#8691a0', font:{family:'JetBrains Mono', size:10}, callback: function(v){ return fmtEUR(v); } }, grid: { color:'rgba(28,35,48,0.6)' } }
+      },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: '#0a0d12', borderColor: '#ff6b1a', borderWidth: 1,
+          titleColor: '#ff6b1a', titleFont: { family:'Orbitron', weight:'700', size:11 },
+          bodyColor: '#e5eaf0', bodyFont: { family:'JetBrains Mono', size:12 }, padding: 12,
+          callbacks: {
+            title: function(ctxs){ var idx = ctxs[0].dataIndex; return new Date(hist[idx].ts).toLocaleString('fr-FR'); },
+            label: function(c){ var h = hist[c.dataIndex]; return '  ' + fmtEUR(c.parsed.y) + '   (' + (h.valued||0) + ' items)'; }
+          }
+        }
+      }
+    }
+  });
+}
+
+function rarityColor(it){
+  if(it.rarityColor) return it.rarityColor;
+  var map = {
+    'Consumer Grade':'#b0c3d9','Industrial Grade':'#5e98d9','Mil-Spec Grade':'#4b69ff',
+    'Restricted':'#8847ff','Classified':'#d32ce6','Covert':'#eb4b4b',
+    'Contraband':'#e4ae39','Extraordinary':'#e4ae39'
+  };
+  return map[it.rarity] || '#556070';
+}
+function getFilteredItems(){
+  var q = (el.searchInput.value||'').toLowerCase().trim();
+  var rarity = el.rarityFilter.value;
+  var tradableOnly = el.tradableOnly.checked;
+  var arr = state.items.slice();
+  if(q){
+    arr = arr.filter(function(it){
+      return (it.name||'').toLowerCase().indexOf(q)>=0
+          || (it.type||'').toLowerCase().indexOf(q)>=0
+          || (it.rarity||'').toLowerCase().indexOf(q)>=0
+          || (it.exterior||'').toLowerCase().indexOf(q)>=0;
+    });
+  }
+  if(rarity) arr = arr.filter(function(it){ return it.rarity === rarity; });
+  if(tradableOnly) arr = arr.filter(function(it){ return it.tradable; });
+  var sort = el.sortSelect.value;
+  arr.sort(function(a,b){
+    var va = (typeof a.price === 'number' ? a.price : 0) * a.quantity;
+    var vb = (typeof b.price === 'number' ? b.price : 0) * b.quantity;
+    if(sort==='value-asc') return va - vb;
+    if(sort==='name-asc')  return (a.name||'').localeCompare(b.name||'');
+    if(sort==='rarity-desc') return (RARITY_ORDER[b.rarity]||0) - (RARITY_ORDER[a.rarity]||0) || vb - va;
+    return vb - va;
+  });
+  return arr;
+}
+
+function renderGrid(){
+  var items = getFilteredItems();
+  if(items.length === 0 && state.items.length === 0){ el.grid.innerHTML = ''; el.emptyGrid.style.display = 'block'; return; }
+  el.emptyGrid.style.display = 'none';
+  var html = items.map(function(it){
+    var color = rarityColor(it);
+    var img = it.icon ? 'https://community.fastly.steamstatic.com/economy/image/' + it.icon + '/330x192' : '';
+    var priceHTML;
+    if(it.price === undefined){ priceHTML = '<div class="item-price pending">— loading —</div>'; }
+    else if(it.price === null || it.price === 0){ priceHTML = '<div class="item-price fail">— no market —</div>'; }
+    else{
+      var total = it.price * it.quantity;
+      priceHTML = '<div class="item-price">' + fmtEUR(total) + '<span class="unit">(' + fmtEUR(it.price) + ' × ' + it.quantity + ')</span></div>';
+    }
+    var safeName = escHTML(it.name);
+    var safeType = escHTML(it.type);
+    var mhnEnc = encodeURIComponent(it.market_hash_name);
+    return '<a class="item" href="https://steamcommunity.com/market/listings/730/' + mhnEnc + '" target="_blank" rel="noopener" style="--rarity:' + color + '">' +
+             '<div class="item-img-wrap">' +
+               (img ? '<img class="item-img" src="' + img + '" alt="" loading="lazy" />' : '') +
+               '<div class="item-qty">×' + it.quantity + '</div>' +
+               '<div class="item-tradable ' + (it.tradable?'ok':'') + '" title="' + (it.tradable?'Tradable':'Non tradable') + '"></div>' +
+             '</div>' +
+             '<div class="item-body">' +
+               '<div class="item-name" title="' + safeName + '">' + safeName + '</div>' +
+               '<div class="item-type" title="' + safeType + '">' + safeType + '</div>' +
+               priceHTML +
+             '</div>' +
+           '</a>';
+  }).join('');
+  el.grid.innerHTML = html;
+}
+
+function buildRarityOptions(){
+  var set = {};
+  for(var i=0;i<state.items.length;i++){ if(state.items[i].rarity) set[state.items[i].rarity] = true; }
+  var arr = Object.keys(set).sort(function(a,b){ return (RARITY_ORDER[b]||0) - (RARITY_ORDER[a]||0); });
+  var html = '<option value="">Toutes les raretés</option>';
+  for(var k=0;k<arr.length;k++) html += '<option value="' + escHTML(arr[k]) + '">' + escHTML(arr[k]) + '</option>';
+  el.rarityFilter.innerHTML = html;
+}
+
+async function loadInventory(){
+  var raw = (el.steamInput.value||'').trim();
+  if(!raw){ log("Entre un identifiant Steam",'warn'); return; }
+  el.loadBtn.disabled = true;
+  if(el.errBanner) el.errBanner.classList.remove('active');
+  try{
+    setStatus('loading','RESOLVE');
+    var parsed = parseSteamInput(raw);
+    log('Input parsé : ' + parsed.type + ' = ' + parsed.value,'info');
+    var steamid;
+    if(parsed.type === 'steamid'){ steamid = parsed.value; }
+    else{
+      log('Résolution vanity "' + parsed.value + '"...','info');
+      steamid = await resolveVanity(parsed.value);
+      log('SteamID64 : ' + steamid,'ok');
+    }
+    state.steamid = steamid;
+    setStatus('loading','INVENTORY');
+    log('Téléchargement inventaire CS2...','info');
+    var invData = await fetchInventory(steamid);
+    state.items = processInventory(invData);
+    log('Inventaire : ' + state.items.length + ' items uniques / ' + (invData.assets||[]).length + ' assets','ok');
+    try{ localStorage.setItem(LS.LAST, JSON.stringify({ steamid: steamid, ts: Date.now(), items: state.items })); }
+    catch(e){ log("localStorage plein — cache local désactivé",'warn'); }
+    var hits = applyCachedPrices(state.items);
+    log('Cache prix : ' + hits + ' items hit', hits ? 'ok' : 'info');
+    buildRarityOptions();
+    renderGrid();
+    updateStats();
+    renderChart();
+    setStatus('ok','ONLINE');
+    await fetchAllPrices(state.items);
+  }catch(e){
+    console.error(e);
+    log('Erreur: '+(e.message||e),'err');
+    showFatal('Chargement échoué : '+(e.message||e)+'\n\nPense à cliquer "Tester les proxys" en bas de page.');
+    setStatus('err','ERROR');
+  }finally{
+    el.loadBtn.disabled = false;
+  }
+}
+
+el.loadBtn.addEventListener('click', loadInventory);
+el.steamInput.addEventListener('keydown', function(e){ if(e.key==='Enter') loadInventory(); });
+el.snapBtn.addEventListener('click', takeSnapshot);
+el.testProxies.addEventListener('click', testProxies);
+el.refreshPrices.addEventListener('click', async function(){
+  if(!state.items.length){ log("Charge d'abord un inventaire",'warn'); return; }
+  await fetchAllPrices(state.items, {forceRefresh:true});
+});
+el.clearCache.addEventListener('click', function(){ localStorage.removeItem(LS.PRICES); log('Cache prix vidé','ok'); });
+el.clearBtn.addEventListener('click', function(){
+  if(!confirm("Effacer TOUT l'historique (snapshots) ?")) return;
+  localStorage.removeItem(LS.HISTORY);
+  log('Historique effacé','warn');
+  renderChart(); updateStats();
+});
+el.exportBtn.addEventListener('click', function(){
+  var data = { exported_at: new Date().toISOString(), history: loadHistory(), prices: loadPriceCache() };
+  var blob = new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'cs2-tracker-' + new Date().toISOString().slice(0,10) + '.json';
+  a.click();
+  log('Export OK','ok');
+});
+el.importBtn.addEventListener('click', function(){ el.importFile.click(); });
+el.importFile.addEventListener('change', async function(e){
+  var f = e.target.files[0]; if(!f) return;
+  try{
+    var text = await f.text();
+    var data = JSON.parse(text);
+    if(data.history && Array.isArray(data.history)){
+      var merged = loadHistory().concat(data.history);
+      var seen = {}; var clean = [];
+      for(var i=0;i<merged.length;i++){
+        var h = merged[i];
+        var k = h.ts + '|' + h.steamid;
+        if(seen[k]) continue;
+        seen[k] = true; clean.push(h);
+      }
+      clean.sort(function(a,b){ return a.ts - b.ts; });
+      saveHistory(clean);
+    }
+    if(data.prices && typeof data.prices === 'object'){
+      var existing = loadPriceCache();
+      for(var k in data.prices){ if(Object.prototype.hasOwnProperty.call(data.prices,k)) existing[k] = data.prices[k]; }
+      savePriceCache(existing);
+    }
+    log('Import OK','ok');
+    renderChart(); updateStats();
+  }catch(err){ log('Import échoué: '+(err.message||err),'err'); }
+  e.target.value = '';
+});
+el.searchInput.addEventListener('input', renderGrid);
+el.sortSelect.addEventListener('change', renderGrid);
+el.rarityFilter.addEventListener('change', renderGrid);
+el.tradableOnly.addEventListener('change', renderGrid);
+
+function boot(){
+  try{
+    log('Système initialisé. Test des proxys automatique...','info');
+    setStatus('loading','BOOT');
+    renderProxyChips({});
+    updateStats();
+    renderChart();
+    try{
+      var last = JSON.parse(localStorage.getItem(LS.LAST)||'null');
+      if(last && last.items){
+        state.steamid = last.steamid;
+        state.items = last.items;
+        applyCachedPrices(state.items);
+        buildRarityOptions();
+        renderGrid();
+        updateStats();
+        renderChart();
+        log('Inventaire précédent restauré ('+last.items.length+' items, ' + new Date(last.ts).toLocaleString('fr-FR')+')','info');
+      }
+    }catch(e){ log('Restauration cache impossible: '+e.message,'warn'); }
+    testProxies();
+  }catch(e){ showFatal('Erreur boot: '+(e.message||e)); }
+}
+boot();
+})();
+</script>
+
+</body>
+</html>
